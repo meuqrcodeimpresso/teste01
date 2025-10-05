@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Gerador de QR Code com Impressão</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f4f4f4; padding: 30px; max-width: 700px; margin: auto; }
+    h2 { color: #333; }
+    label { font-weight: bold; }
+    input { width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #ccc; border-radius: 4px; }
+    button { padding: 12px 20px; background-color: #007BFF; color: white; border: none; border-radius: 4px; cursor: pointer; }
+    button:hover { background-color: #0056b3; }
+    #qrcode, #output { margin-top: 20px; text-align: center; }
+    #output { font-family: monospace; background: #eee; padding: 10px; border-radius: 4px; }
+    #download-btn { margin-top: 10px; display: none; }
+    .tabs { margin-bottom: 20px; }
+    .tab { display: inline-block; padding: 10px 20px; background: #ddd; margin-right: 5px; border-radius: 4px 4px 0 0; cursor: pointer; }
+    .tab.active { background: #007BFF; color: white; }
+    .tab-content { display: none; background: #fff; padding: 20px; border: 1px solid #ccc; border-radius: 0 4px 4px 4px; }
+    .tab-content.active { display: block; }
+    .history-item { background: white; padding: 20px; margin-bottom: 50px; border: 1px solid #ccc; border-radius: 8px; page-break-after: always; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+    .timestamp { color: gray; font-size: 0.9em; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+
+  <h2>Gerador de QR Code com Impressão</h2>
+
+  <div class="tabs">
+    <div class="tab active" onclick="abrirAba('gerar')">Gerar QR</div>
+    <div class="tab" onclick="abrirAba('historico')">Histórico</div>
+    <div class="tab" onclick="abrirAba('download')">Download por Data</div>
+  </div>
+
+  <!-- Aba Gerar -->
+  <div id="gerar" class="tab-content active">
+    <label for="campo1">Campo 1:</label>
+    <input type="text" id="campo1" placeholder="Digite o primeiro valor">
+
+    <label for="campo2">Campo 2:</label>
+    <input type="text" id="campo2" placeholder="Digite o segundo valor">
+
+    <label for="campo3">Campo 3:</label>
+    <input type="text" id="campo3" placeholder="Digite o terceiro valor">
+
+    <button onclick="gerarQRCode()">Gerar QR Code</button>
+    <button onclick="imprimirQRCode()" id="print-btn" style="margin-top: 10px; display: none;">Imprimir QR Code</button>
+
+    <div id="output"></div>
+    <div id="qrcode"></div>
+
+    <a id="download-btn" download="qrcode.png">
+      <button>Baixar QR Code</button>
+    </a>
+  </div>
+
+  <!-- Aba Histórico -->
+  <div id="historico" class="tab-content">
+    <h3>Histórico de QR Codes Gerados</h3>
+    <div id="lista-historico"></div>
+  </div>
+
+  <!-- Aba Download -->
+  <div id="download" class="tab-content">
+    <h3>Gerar Arquivo TXT por Data</h3>
+    <input type="date" id="dataFiltro">
+    <button onclick="baixarArquivoPorData()">Baixar TXT</button>
+  </div>
+
+<script>
+  const historico = [];
+
+  function gerarQRCode(campo1Manual, campo2Manual, campo3Manual) {
+    const campo1 = campo1Manual || document.getElementById("campo1").value.trim();
+    const campo2 = campo2Manual || document.getElementById("campo2").value.trim();
+    const campo3 = campo3Manual || document.getElementById("campo3").value.trim();
+    const output = document.getElementById("output");
+    const qrcodeDiv = document.getElementById("qrcode");
+    const downloadBtn = document.getElementById("download-btn");
+    const printBtn = document.getElementById("print-btn");
+
+    if (!campo1 || !campo2 || !campo3) {
+      alert("Preencha todos os três campos antes de gerar o QR Code.");
+      return;
+    }
+
+    const conteudo = campo1 + '\t' + campo2 + '\t' + campo3;
+    output.innerHTML = <strong>Conteúdo:</strong> ${campo1} ↹ ${campo2} ↹ ${campo3};
+    qrcodeDiv.innerHTML = "";
+    downloadBtn.style.display = 'none';
+    printBtn.style.display = 'none';
+
+    new QRCode(qrcodeDiv, {
+      text: conteudo,
+      width: 256,
+      height: 256
+    });
+
+    const interval = setInterval(() => {
+      const img = qrcodeDiv.querySelector('img');
+      if (img && img.complete) {
+        clearInterval(interval);
+        downloadBtn.href = img.src;
+        downloadBtn.style.display = 'inline-block';
+        printBtn.style.display = 'inline-block';
+      }
+    }, 300);
+
+    if (!campo1Manual) {
+      const dataHora = new Date();
+      historico.push({ campo1, campo2, campo3, dataHora });
+      atualizarHistorico();
+    }
+  }
+
+  function imprimirQRCode() {
+    const img = document.querySelector("#qrcode img");
+    if (!img || !img.src) {
+      alert("QR Code ainda não gerado.");
+      return;
+    }
+
+    const janela = window.open('', '_blank');
+    janela.document.write(`
+      <html>
+      <head><title>Imprimir QR Code</title></head>
+      <body style="text-align: center; font-family: Arial;">
+        <h2>QR Code</h2>
+        <img src="${img.src}" style="width: 256px; height: 256px;"><br><br>
+        <script>
+          window.onload = function() {
+            window.print();
+            window.onafterprint = () => window.close();
+          }
+        </script>
+      </body>
+      </html>
+    `);
+    janela.document.close();
+  }
+
+  function atualizarHistorico() {
+    const container = document.getElementById("lista-historico");
+    container.innerHTML = "";
+
+    historico.slice().reverse().forEach(item => {
+      const dataFormatada = item.dataHora.toLocaleString();
+      const div = document.createElement("div");
+      div.className = "history-item";
+      div.innerHTML = `
+        <div class="timestamp">📅 ${dataFormatada}</div>
+        <strong>Conteúdo:</strong><br>
+        ${item.campo1} ↹ ${item.campo2} ↹ ${item.campo3}<br><br>
+        <button onclick="gerarQRCode('${item.campo1}', '${item.campo2}', '${item.campo3}')">Gerar novamente</button>
+      `;
+      container.appendChild(div);
+    });
+  }
+
+  function abrirAba(id) {
+    document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+    document.querySelector(.tab[onclick="abrirAba('${id}')"]).classList.add('active');
+    document.getElementById(id).classList.add('active');
+  }
+
+  function baixarArquivoPorData() {
+    const dataSelecionada = document.getElementById("dataFiltro").value;
+    if (!dataSelecionada) {
+      alert("Selecione uma data!");
+      return;
+    }
+
+    const linhas = historico
+      .filter(item => item.dataHora.toISOString().startsWith(dataSelecionada))
+      .map(item => ${item.campo2}\t${item.campo3});
+
+    if (linhas.length === 0) {
+      alert("Nenhum registro encontrado para a data selecionada.");
+      return;
+    }
+
+    const conteudo = linhas.join('\n');
+    const blob = new Blob([conteudo], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = registros-${dataSelecionada}.txt;
+    link.click();
+
+    URL.revokeObjectURL(url);
+  }
+</script>
+
+</body>
+</html>
